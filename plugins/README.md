@@ -1,5 +1,8 @@
 # Terminal9 Bash Plugins
 
+Step-by-step authoring guide for both plugin types: see `ABI_PLUGIN.md` at
+the repository root.
+
 Terminal9 sources regular `*.bash` files in these locations for interactive
 Bash panes, in this order:
 

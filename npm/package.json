@@ -28,6 +28,7 @@
   "files": [
     "terminal9_2.8.14_amd64.deb",
     "README.md",
+    "ABI_PLUGIN.md",
     "PLUGINS.md",
     "RAM.md",
     "VM.md",
