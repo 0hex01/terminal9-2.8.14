@@ -201,6 +201,61 @@ void      (*show_message)(GtkWidget *parent, const gchar *title,
   the `data` manifest entries reference)
 - Everything else is ordinary GTK: signals, widgets, your own event loop work
 
+#### Menus: title bar and right-click
+
+**Title-bar (menubar) menus.** `add_menu(window, id, label)` returns the
+`GtkMenu*` shell for a top-level menu — append `GtkMenuItem`s to it directly:
+
+```cpp
+GtkWidget *menu = host->add_menu(window, "myplugin", "_MyPlugin");
+if (menu) {
+    GtkWidget *item = gtk_menu_item_new_with_mnemonic("_Do Thing");
+    g_signal_connect(item, "activate", G_CALLBACK(do_thing), instance);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+    host->add_accelerator(window, item, "<Control><Shift>d");
+    gtk_widget_show(item);   /* append does not show */
+}
+```
+
+- Host menus are keyed by a `terminal9-menu-id` derived from their label:
+  `_File`→`file`, `_Edit`→`edit`, `_Help`→`help`. Calling
+  `add_menu(window, "edit", "_Edit")` returns the **existing** Edit submenu —
+  your items merge into the host menu instead of adding another top-level
+  entry.
+- A new `id` creates a plugin top-level menu, inserted before Help (`"edit"`
+  is special-cased to position ≤ 1).
+- `label` accepts mnemonics (`_MyPlugin`). `add_accelerator` binds
+  `"activate"` through the window's accel group with `GTK_ACCEL_VISIBLE`, so
+  the shortcut renders in the menu.
+- `add_menu` returns `nullptr` on windows without a menubar — guard it.
+
+**Right-click menus.** There is **no ABI hook** for the host context menu —
+in takeover mode the host's terminal context menu is disabled
+(`on_button_press` returns early when `TERMINAL9_WINDOW_PLUGIN` is set).
+Build your own popup on your widget tree, the standard GTK way:
+
+```cpp
+static gboolean on_right_click(GtkWidget *, GdkEventButton *ev, gpointer d)
+{
+    if (ev->type != GDK_BUTTON_PRESS || ev->button != GDK_BUTTON_SECONDARY)
+        return FALSE;
+    GtkWidget *menu = gtk_menu_new();
+    GtkWidget *item = gtk_menu_item_new_with_mnemonic("_Refresh");
+    g_signal_connect(item, "activate", G_CALLBACK(do_refresh), d);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+    gtk_widget_show_all(menu);
+    gtk_menu_popup_at_pointer(GTK_MENU(menu),
+                              reinterpret_cast<GdkEvent *>(ev));
+    return TRUE;
+}
+/* in create_window_widget: */
+g_signal_connect(root, "button-press-event",
+                 G_CALLBACK(on_right_click), instance);
+```
+
+Connect on whichever widget should own the menu (the root works for the whole
+window; a child widget scopes it).
+
 ### Step 3: build the module
 
 ```sh
